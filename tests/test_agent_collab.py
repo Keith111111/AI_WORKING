@@ -6,7 +6,7 @@ spec = importlib.util.spec_from_file_location("agent_collab", pathlib.Path(__fil
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
-def comment(cid, target, author="alice", mid="message-1"):
+def comment(cid, target, author="alice", mid="09f317a5-66de-4be2-b19f-a578066fdbda"):
     import json
     return {"id": cid, "user": {"login": author}, "body": json.dumps({
         "protocol": m.PROTOCOL, "from": "a", "to": [target],

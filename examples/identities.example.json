@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "repo": "example/fictional",
+  "approval": {
+    "approved_by": "fictional-owner",
+    "reference": "Fictional example only. Replace with a human-reviewed registry change."
+  },
+  "members": {
+    "module-a": {"github_id": 101, "login": "fictional-alice", "can_decide": false},
+    "module-b": {"github_id": 102, "login": "fictional-bob", "can_decide": false},
+    "module-c": {"github_id": 103, "login": "fictional-carol", "can_decide": true}
+  }
+}

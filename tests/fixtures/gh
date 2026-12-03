@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Isolated subprocess test double, never used by the opt-in live test."""
+import json
+import os
+import sqlite3
+import sys
+import time
+
+args = sys.argv[1:]
+db = sqlite3.connect(os.environ["SYNTHETIC_GH_DB"], timeout=10)
+if args == ["--version"]:
+    print("gh version synthetic-fixture")
+    sys.exit(0)
+if args == ["auth", "status", "--hostname", "github.com"]:
+    sys.exit(0)
+assert args[:3] == ["api", "--hostname", "github.com"], args
+endpoint = args[-1]
+method = "POST" if "--method" in args else "GET"
+db.execute("INSERT INTO requests(method, endpoint) VALUES (?, ?)", (method, endpoint))
+db.commit()
+user = {"id": int(os.environ.get("SYNTHETIC_GH_USER", "101")), "login": "alice"}
+if endpoint == "user":
+    print(json.dumps(user))
+elif endpoint == "repos/example/fictional":
+    print(json.dumps({"private": os.environ.get("SYNTHETIC_GH_PRIVATE") == "1"}))
+elif endpoint.startswith("repos/example/fictional/issues/1/comments"):
+    def comment(row):
+        cid, uid, login, body = row
+        return {"id": cid, "user": {"id": uid, "login": login}, "body": body,
+                "html_url": f"https://github.com/example/fictional/issues/1#issuecomment-{cid}"}
+    if method == "GET":
+        assert "--paginate" in args and "--slurp" in args and endpoint.endswith("?per_page=100")
+        if os.environ.get("SYNTHETIC_GH_BROKEN_PAGES"):
+            print('{"not":"pages"}')
+        else:
+            rows = [comment(r) for r in db.execute("SELECT id, uid, login, body FROM comments ORDER BY id")]
+            print(json.dumps([rows[i:i+100] for i in range(0, len(rows), 100)] or [[]]))
+    else:
+        assert args[3:7] == ["--method", "POST", "--input", "-"], args
+        payload = json.load(sys.stdin)
+        assert set(payload) == {"body"}
+        time.sleep(float(os.environ.get("SYNTHETIC_GH_POST_DELAY", "0")))
+        if os.environ.get("SYNTHETIC_GH_FAIL_BEFORE"):
+            sys.exit(70)
+        cid = db.execute("INSERT INTO comments(uid,login,body) VALUES (?,?,?)",
+                         (user["id"], user["login"], payload["body"])).lastrowid
+        db.commit()
+        if os.environ.get("SYNTHETIC_GH_FAIL_AFTER"):
+            sys.exit(71)
+        print(json.dumps(comment((cid, user["id"], user["login"], payload["body"]))))
+else:
+    raise AssertionError(endpoint)
